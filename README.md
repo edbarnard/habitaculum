@@ -93,7 +93,7 @@ idf.py -B build-crowpanel -D SDKCONFIG=build-crowpanel/sdkconfig \
   -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;../../boards/hab_board_elecrow_crowpanel_advance_7/sdkconfig.defaults" build
 ```
 
-For the Waveshare 2.1, use `build-ws21` and `boards/hab_board_waveshare_s3_lcd_2_1/sdkconfig.defaults`. On a round screen the layout moves in from the edges.
+For the Waveshare 2.1, use `build-ws21` and `boards/hab_board_waveshare_s3_lcd_2_1/sdkconfig.defaults`; for the StickS3, `build-sticks3` and `boards/hab_board_m5stack_sticks3/sdkconfig.defaults`. On a round screen the layout moves in from the edges; on a small one the text shrinks and the QR code takes most of the screen.
 
 ### Boards
 
@@ -110,15 +110,18 @@ hab_board_backlight_set(100);
 hab_board_watch_setup(8000, hab_wifi_setup_request, show_countdown);
 ```
 
+**Rotation:** each board starts in its usual orientation (the StickS3 landscape). `hab_board_display_set_rotation(90)` turns the picture clockwise from there. Small SPI screens turn in hardware at no cost; RGB-panel boards only support 0. Lay out from LVGL's resolution, which follows the rotation, rather than `hab_board_info()`. On boards without touch, the buttons are LVGL keys with a default group (on the StickS3, KEY1 presses the focused widget and KEY2 moves the focus).
+
 **Opening setup at the device:** `hab_board_watch_setup()` opens Wi-Fi setup when the board's setup button is held, or, on a touch board, when a finger is held still on the screen, so a panel whose buttons are hidden behind it can still be set up. A finger that moves more than about 20 px starts the count again, so drags and scrolls don't count. The optional `show_countdown(seconds_left)` lets the app show a countdown from 2 seconds in (0 takes it down). `hab_board_setup_hold_enable(false)` pauses the screen hold on screens where holding already means something; the button keeps working.
 
 | Board | Component | Status |
 |---|---|---|
 | Elecrow CrowPanel Advance 7.0" (V1.3-V1.5): 800x480 RGB, GT911 touch | `hab_board_elecrow_crowpanel_advance_7` | Tested with `hello_panel` (V1.5): picture, touch, backlight, BOOT for setup, pushed updates |
 | Waveshare ESP32-S3-Touch-LCD-2.1: 480x480 round RGB (ST7701S), CST820 touch, PCF85063 RTC | `hab_board_waveshare_s3_lcd_2_1` | Porthole's board code, moved unchanged. Tested with `hello_panel`: picture, touch, backlight, BOOT for setup, setup QR, settings page |
+| M5Stack StickS3: 135x240 SPI ST7789, shown landscape (240x135), two buttons, M5PM1 power chip | `hab_board_m5stack_sticks3` (group code `boards/hab_board_spi`) | Tested with `hello_panel` on USB power: picture, KEY1 held for setup, setup QR, pushed updates. Not yet: battery readings, power hold, installing with the buttons |
 | None (screenless, or the app drives the hardware) | `hab_board` with `HAB_BOARD_NONE` | Default |
 
-The M5Stack StickS3 runs `hello_headless` with its screen off (settings in `examples/hello_headless/boards/`); its board component comes after Porthole moves to `hab_board`.
+The M5Stack StickS3 also runs `hello_headless` with its screen off (settings in `examples/hello_headless/boards/`).
 
 ### Adding to the settings page
 
@@ -155,7 +158,7 @@ There is no signature check. The download is HTTPS from a repository fixed at bu
 
 | Chip | Status |
 |---|---|
-| ESP32-S3 (with or without PSRAM) | Runs on hardware: Porthole (Waveshare ESP32-S3-Touch-LCD-2.1), `hello_headless` on the M5Stack StickS3 (ESP32-S3-PICO-1) and the CrowPanel Advance 7.0", `hello_panel` on the CrowPanel and the Waveshare 2.1 |
+| ESP32-S3 (with or without PSRAM) | Runs on hardware: Porthole (Waveshare ESP32-S3-Touch-LCD-2.1), `hello_headless` on the M5Stack StickS3 (ESP32-S3-PICO-1) and the CrowPanel Advance 7.0", `hello_panel` on the CrowPanel, the Waveshare 2.1 and the StickS3 |
 | ESP32-C3 | Builds only, not tested on hardware. No PSRAM, so large downloads and memory sizes will need tuning |
 
 CI builds the examples for each chip with ESP-IDF 5.5. Plans for board support, a screen kit and more chips: [docs/library-plan.md](https://github.com/edbarnard/porthole/blob/main/docs/library-plan.md) in Porthole.

@@ -125,3 +125,8 @@ void hab_board_display_unlock(void)
 {
     lvgl_port_unlock();
 }
+
+esp_err_t hab_board_display_set_rotation(int degrees)
+{
+    return degrees % 360 == 0 ? ESP_OK : ESP_ERR_NOT_SUPPORTED;
+}

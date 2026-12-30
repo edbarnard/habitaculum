@@ -1,0 +1,6 @@
+version: "0.3.0"
+description: "Habitaculum board: M5Stack StickS3, 135x240 SPI ST7789, two buttons, M5PM1 power chip"
+license: "BSD-3-Clause"
+url: "https://github.com/edbarnard/habitaculum"
+dependencies:
+  idf: ">=5.5"

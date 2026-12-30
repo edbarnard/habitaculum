@@ -1,0 +1,8 @@
+version: "0.3.0"
+description: "Habitaculum board group C: small SPI screens (ST7789) with LVGL through esp_lvgl_port, buttons as LVGL keys"
+license: "BSD-3-Clause"
+url: "https://github.com/edbarnard/habitaculum"
+dependencies:
+  idf: ">=5.5"
+  lvgl/lvgl: "~9.5.0"
+  espressif/esp_lvgl_port: "^2.9.2"

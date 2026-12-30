@@ -5,6 +5,7 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+#include "esp_err.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -21,6 +22,14 @@ lv_display_t *hab_board_display_start(void);
 // (event handlers, app_main). timeout_ms 0 waits for ever.
 bool hab_board_display_lock(uint32_t timeout_ms);
 void hab_board_display_unlock(void);
+
+// Turns the picture by 0, 90, 180 or 270 degrees clockwise from the board's usual orientation
+// (the one hab_board_info() gives the size for). LVGL's resolution follows, and so do touch
+// points: lay out from lv_display_get_horizontal_resolution() / _vertical_resolution(), not
+// from hab_board_info(). Small SPI screens turn in hardware, at no cost.
+// ESP_ERR_NOT_SUPPORTED for anything but 0 on RGB-panel boards, which stream frame buffers
+// straight to the screen and can't turn them cheaply. Takes the display lock itself.
+esp_err_t hab_board_display_set_rotation(int degrees);
 
 #ifdef __cplusplus
 }

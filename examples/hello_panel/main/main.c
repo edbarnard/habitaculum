@@ -5,7 +5,8 @@
 // page opens. After that the screen shows the settings address. Hold a finger still on the
 // screen, or hold the board's setup button (BOOT on the CrowPanel and the Waveshare 2.1), for
 // 8 seconds to open setup again; a countdown shows from 2 seconds in. The slider sets the
-// backlight.
+// backlight. On a board with buttons and no touch screen (the StickS3), the button that presses
+// (KEY1) installs an offered update, and the screen is laid out small.
 #include "hab_board.h"
 #include "hab_board_display.h"
 #include "hab_settings.h"
@@ -31,6 +32,7 @@ static lv_obj_t *s_info;     // how to join, or the settings address
 static lv_obj_t *s_badge;    // "Update available"
 static lv_obj_t *s_badge_label;
 static bool s_badge_armed;   // tapped once; the next tap installs
+static bool s_touch;         // a touch screen; otherwise buttons press the focused widget
 static char s_status_text[32] = "Starting";  // what s_status says when no setup countdown is showing
 static bool s_counting;      // the setup countdown is in s_status
 
@@ -105,9 +107,12 @@ static void on_update(void *arg, esp_event_base_t base, int32_t id, void *data)
         bool available = *(const bool *)data;
         if (hab_board_display_lock(1000)) {
             s_badge_armed = false;
-            lv_label_set_text(s_badge_label, "Update available: tap");
+            lv_label_set_text(s_badge_label, s_touch ? "Update available: tap" : "Update: press");
             if (available) {
                 lv_obj_remove_flag(s_badge, LV_OBJ_FLAG_HIDDEN);
+                if (!s_touch) {
+                    lv_group_focus_obj(s_badge);  // so the button that presses reaches it
+                }
             } else {
                 lv_obj_add_flag(s_badge, LV_OBJ_FLAG_HIDDEN);
             }
@@ -130,7 +135,7 @@ static void badge_clicked(lv_event_t *e)
 {
     if (!s_badge_armed) {
         s_badge_armed = true;
-        lv_label_set_text(s_badge_label, "Tap again to install");
+        lv_label_set_text(s_badge_label, s_touch ? "Tap again to install" : "Press again");
         return;
     }
     lv_obj_add_flag(s_badge, LV_OBJ_FLAG_HIDDEN);
@@ -146,60 +151,97 @@ static void slider_changed(lv_event_t *e)
 static void build_screen(void)
 {
     const hab_board_info_t *b = hab_board_info();
+    // The size as LVGL has it, so a turned screen (hab_board_display_set_rotation) lays out right.
+    const int w = lv_display_get_horizontal_resolution(NULL);
+    const int h = lv_display_get_vertical_resolution(NULL);
+    const int side = w < h ? w : h;
+    const bool small = side < 200;  // e.g. the StickS3's 240x135: smaller text, no title or footer
+    const bool beside = small && w > h;  // too short for a column: QR code left, text right
+    const lv_font_t *text_font = small ? &lv_font_montserrat_14 : &lv_font_montserrat_20;
+    s_touch = b->inputs & HAB_IN_TOUCH;
+
     lv_obj_t *scr = lv_screen_active();
     lv_obj_set_style_bg_color(scr, lv_color_hex(0x10141C), 0);
     lv_obj_set_style_text_color(scr, lv_color_hex(0xE8ECF2), 0);
-    lv_obj_set_flex_flow(scr, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_flow(scr, beside ? LV_FLEX_FLOW_ROW : LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(scr, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     // A round screen is narrow near the top and bottom: keep everything closer to the middle.
-    lv_obj_set_style_pad_row(scr, b->round ? 6 : 12, 0);
+    lv_obj_set_style_pad_row(scr, small ? 4 : b->round ? 6 : 12, 0);
+    lv_obj_set_style_pad_column(scr, 4, 0);
+    lv_obj_set_style_pad_all(scr, small ? 4 : 0, 0);
     lv_obj_remove_flag(scr, LV_OBJ_FLAG_SCROLLABLE);
 
-    lv_obj_t *title = lv_label_create(scr);
-    lv_obj_set_style_text_font(title, &lv_font_montserrat_28, 0);
-    lv_label_set_text(title, "Hello");
-
-    s_status = lv_label_create(scr);
-    lv_obj_set_style_text_font(s_status, &lv_font_montserrat_20, 0);
-    lv_obj_set_style_text_color(s_status, lv_color_hex(0x7FC8F8), 0);
-    lv_label_set_text(s_status, "Starting");
-
-    int side = b->w < b->h ? b->w : b->h;
-    int qr_size = b->round ? side / 3 : side * 2 / 5;
+    // A small screen gives the QR code nearly its whole width (or height), so a phone can still
+    // read it.
+    int qr_size = small ? side - 16 : b->round ? side / 3 : side * 2 / 5;
     s_qr = lv_qrcode_create(scr);
     lv_qrcode_set_size(s_qr, qr_size);
     lv_qrcode_set_dark_color(s_qr, lv_color_black());
     lv_qrcode_set_light_color(s_qr, lv_color_white());
     lv_obj_set_style_border_color(s_qr, lv_color_white(), 0);
-    lv_obj_set_style_border_width(s_qr, 6, 0);
+    lv_obj_set_style_border_width(s_qr, small ? 4 : 6, 0);
     lv_obj_add_flag(s_qr, LV_OBJ_FLAG_HIDDEN);
 
-    s_info = lv_label_create(scr);
-    lv_obj_set_style_text_font(s_info, &lv_font_montserrat_20, 0);
+    // The text: in a column of its own beside the QR code, or straight on the screen (where the
+    // QR code moves below the status line).
+    lv_obj_t *col = scr;
+    if (beside) {
+        col = lv_obj_create(scr);
+        lv_obj_remove_style_all(col);
+        lv_obj_set_flex_grow(col, 1);  // all the width the QR code leaves, all of it when it's hidden
+        lv_obj_set_height(col, LV_SIZE_CONTENT);
+        lv_obj_set_flex_flow(col, LV_FLEX_FLOW_COLUMN);
+        lv_obj_set_flex_align(col, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+        lv_obj_set_style_pad_row(col, 4, 0);
+    }
+
+    if (!small) {
+        lv_obj_t *title = lv_label_create(col);
+        lv_obj_set_style_text_font(title, &lv_font_montserrat_28, 0);
+        lv_label_set_text(title, "Hello");
+    }
+
+    s_status = lv_label_create(col);
+    lv_obj_set_style_text_font(s_status, text_font, 0);
+    lv_obj_set_style_text_color(s_status, lv_color_hex(0x7FC8F8), 0);
+    lv_label_set_text(s_status, "Starting");
+    if (!beside) {
+        lv_obj_move_to_index(s_qr, -1);  // after the status line
+    }
+
+    s_info = lv_label_create(col);
+    lv_obj_set_style_text_font(s_info, text_font, 0);
     lv_obj_set_style_text_align(s_info, LV_TEXT_ALIGN_CENTER, 0);
+    if (small) {  // wrap long lines (addresses, network names) to the space there is
+        lv_obj_set_width(s_info, beside ? LV_PCT(100) : w - 8);
+        lv_label_set_long_mode(s_info, LV_LABEL_LONG_MODE_WRAP);
+    }
     lv_label_set_text(s_info, "");
 
-    s_badge = lv_button_create(scr);
+    s_badge = lv_button_create(col);
     lv_obj_set_style_bg_color(s_badge, lv_color_hex(0xE0A030), 0);
     s_badge_label = lv_label_create(s_badge);
+    lv_obj_set_style_text_font(s_badge_label, text_font, 0);
     lv_obj_set_style_text_color(s_badge_label, lv_color_black(), 0);
     lv_obj_add_event_cb(s_badge, badge_clicked, LV_EVENT_CLICKED, NULL);
     lv_obj_add_flag(s_badge, LV_OBJ_FLAG_HIDDEN);
 
-    if (b->inputs & HAB_IN_TOUCH) {
-        lv_obj_t *slider = lv_slider_create(scr);
-        lv_obj_set_width(slider, b->w / 3);
+    if (s_touch) {
+        lv_obj_t *slider = lv_slider_create(col);
+        lv_obj_set_width(slider, w / 3);
         lv_slider_set_range(slider, 5, 100);
         lv_slider_set_value(slider, 100, LV_ANIM_OFF);
         lv_obj_add_event_cb(slider, slider_changed, LV_EVENT_VALUE_CHANGED, NULL);
     }
 
-    const esp_app_desc_t *app = esp_app_get_description();
-    lv_obj_t *foot = lv_label_create(scr);
-    lv_obj_set_style_text_font(foot, &lv_font_montserrat_14, 0);
-    lv_obj_set_style_text_color(foot, lv_color_hex(0x8A93A6), 0);
-    lv_obj_set_style_text_align(foot, LV_TEXT_ALIGN_CENTER, 0);
-    lv_label_set_text_fmt(foot, b->round ? "%s\n%s" : "%s  %s", b->name, app->version);
+    if (!small) {
+        const esp_app_desc_t *app = esp_app_get_description();
+        lv_obj_t *foot = lv_label_create(col);
+        lv_obj_set_style_text_font(foot, &lv_font_montserrat_14, 0);
+        lv_obj_set_style_text_color(foot, lv_color_hex(0x8A93A6), 0);
+        lv_obj_set_style_text_align(foot, LV_TEXT_ALIGN_CENTER, 0);
+        lv_label_set_text_fmt(foot, b->round ? "%s\n%s" : "%s  %s", b->name, app->version);
+    }
 }
 
 void app_main(void)

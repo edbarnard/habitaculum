@@ -18,6 +18,10 @@ menu "Habitaculum board"
         config HAB_BOARD_WAVESHARE_S3_LCD_2_1
             bool "Waveshare ESP32-S3-Touch-LCD-2.1 (480x480 round)"
             select HAB_BOARD_GROUP_RGB
+
+        config HAB_BOARD_M5STACK_STICKS3
+            bool "M5Stack StickS3 (135x240, buttons)"
+            select HAB_BOARD_GROUP_SPI
     endchoice
 
     # The board's ID: in hab_board_info() and in every firmware image (hab_board_image.h), so
@@ -26,10 +30,14 @@ menu "Habitaculum board"
         string
         default "elecrow_crowpanel_advance_7" if HAB_BOARD_ELECROW_CROWPANEL_ADVANCE_7
         default "waveshare_s3_lcd_2_1" if HAB_BOARD_WAVESHARE_S3_LCD_2_1
+        default "m5stack_sticks3" if HAB_BOARD_M5STACK_STICKS3
         default "none"
 
-    # Board groups: the shared code a board builds on (hab_board_rgb, ...).
+    # Board groups: the shared code a board builds on (hab_board_rgb, hab_board_spi).
     config HAB_BOARD_GROUP_RGB
+        bool
+
+    config HAB_BOARD_GROUP_SPI
         bool
 
 endmenu
