@@ -20,6 +20,14 @@ menu "Habitaculum board"
             select HAB_BOARD_GROUP_RGB
     endchoice
 
+    # The board's ID: in hab_board_info() and in every firmware image (hab_board_image.h), so
+    # updates for another board are refused. Stable: never change a board's ID once released.
+    config HAB_BOARD_ID
+        string
+        default "elecrow_crowpanel_advance_7" if HAB_BOARD_ELECROW_CROWPANEL_ADVANCE_7
+        default "waveshare_s3_lcd_2_1" if HAB_BOARD_WAVESHARE_S3_LCD_2_1
+        default "none"
+
     # Board groups: the shared code a board builds on (hab_board_rgb, ...).
     config HAB_BOARD_GROUP_RGB
         bool

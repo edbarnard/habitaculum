@@ -8,6 +8,8 @@
 #include "hab_updates.h"
 #include "hab_settings.h"
 #include "hab_wifi.h"
+#include "hab_board_image.h"
+#include "board_check.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -87,6 +89,15 @@ esp_err_t hab_updates_ota_post_handler(httpd_req_t *req)
     if (esp_ota_get_partition_description(target, &incoming) != ESP_OK ||
         !hab_updates_project_ok(incoming.project_name)) {
         httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "image is not this project");
+        return ESP_FAIL;
+    }
+
+    char board[33];
+    if (!hab_updates_board_ok(target, board, sizeof(board))) {
+        char msg[96];
+        snprintf(msg, sizeof(msg), "image is for board %s, not %s", board, hab_image_desc.board_id);
+        ESP_LOGE(TAG, "Refused: %s", msg);
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, msg);
         return ESP_FAIL;
     }
 

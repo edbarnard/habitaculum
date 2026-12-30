@@ -19,7 +19,7 @@ It was extracted from [Porthole](https://github.com/edbarnard/porthole), a round
 | `hab_settings_store` | `hab_settings.h` | Saved settings in NVS, under one namespace chosen by the app: Wi-Fi, device name, time zone, admin password (salted SHA-256), plus get/set helpers for the app's own values |
 | `hab_wifi_setup` | `hab_wifi.h` | Joins the saved network, reconnecting automatically, or opens the setup network `<Product>-Setup-XXXX` with captive DNS. Also mDNS (`<name>.local`) |
 | `hab_web_settings` | `hab_web.h` | Web server and settings page: device name, Wi-Fi, time zone, admin password, updates, Forget Wi-Fi, factory reset, `/status`, firmware upload. Apps add their own blocks, form sections and URLs |
-| `hab_updates` | `hab_updates.h` | Firmware upload (`POST /ota`) and updates from GitHub releases. Rollback if new firmware doesn't come up |
+| `hab_updates` | `hab_updates.h` | Firmware upload (`POST /ota`) and updates from GitHub releases. Refuses firmware from another project or for another board. Rollback if new firmware doesn't come up |
 | `hab_timekeeping` | `hab_time.h` | Time zone, NTP, and the board's real-time clock if it has one (you pass read/write functions) |
 | `hab_net_fetch` | `hab_net_fetch.h` | HTTPS GET into a buffer, in PSRAM when there is some, following redirects |
 | `hab_board` | `hab_board.h`, `hab_board_display.h` | One API for the board: what it has, backlight, buttons, real-time clock, buzzer, the setup button, and starting the screen with LVGL. The board itself is a component under `boards/` (see *Boards*) |
@@ -61,8 +61,8 @@ The components' outside dependencies (for example `espressif/mdns`) are download
 | If you use | Also list |
 |---|---|
 | `hab_wifi_setup` | `hab_settings_store` |
-| `hab_updates` | `hab_settings_store`, `hab_wifi_setup`, `hab_net_fetch` |
-| `hab_web_settings` | `hab_settings_store`, `hab_wifi_setup`, `hab_updates`, `hab_net_fetch` |
+| `hab_updates` | `hab_settings_store`, `hab_wifi_setup`, `hab_net_fetch`, `hab_board` |
+| `hab_web_settings` | `hab_settings_store`, `hab_wifi_setup`, `hab_updates`, `hab_net_fetch`, `hab_board` |
 
 `hab_settings_store`, `hab_net_fetch` and `hab_timekeeping` stand alone. To work on the library and an app together, add `override_path: ../../habitaculum/components/<name>` to an entry. That makes the build use your local checkout. Don't commit it.
 
@@ -97,7 +97,7 @@ For the Waveshare 2.1, use `build-ws21` and `boards/hab_board_waveshare_s3_lcd_2
 
 ### Boards
 
-A board is a component under [`boards/`](boards), chosen in menuconfig (*Habitaculum board*). Its `sdkconfig.defaults` selects it and sets the chip, flash, PSRAM and memory options; add that file after your own in `SDKCONFIG_DEFAULTS`. In `main/idf_component.yml` list `hab_board`, the board, and the board's group code (`boards/hab_board_rgb` for RGB-panel boards). Only the chosen board is compiled.
+A board is a component under [`boards/`](boards), chosen in menuconfig (*Habitaculum board*). Its ID (`hab_board_info()->id`) is also written into every firmware image, at a fixed spot near the start (`hab_board_image.h`), and `hab_updates` refuses an upload or a release built for another board. Images from before board IDs, and screenless builds with no board chosen ("none"), pass. Its `sdkconfig.defaults` selects it and sets the chip, flash, PSRAM and memory options; add that file after your own in `SDKCONFIG_DEFAULTS`. In `main/idf_component.yml` list `hab_board`, the board, and the board's group code (`boards/hab_board_rgb` for RGB-panel boards). Only the chosen board is compiled.
 
 ```c
 #include "hab_board.h"

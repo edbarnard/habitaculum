@@ -7,6 +7,7 @@
 //   select, buzzer), a CST820 touch controller at 0x15 and a PCF85063 real-time clock at 0x51.
 // - Backlight PWM on GPIO 6. Buttons: BOOT (GPIO 0) and RST.
 #include "hab_board.h"
+#include "sdkconfig.h"
 #include "hab_board_rgb.h"
 #include "board_priv.h"
 
@@ -38,7 +39,7 @@ static const char *TAG = "waveshare21";
 #define LCD_H 480
 
 static const hab_board_info_t s_info = {
-    .id = "waveshare_s3_lcd_2_1",
+    .id = CONFIG_HAB_BOARD_ID,
     .name = "Waveshare ESP32-S3-Touch-LCD-2.1",
     .w = LCD_W,
     .h = LCD_H,

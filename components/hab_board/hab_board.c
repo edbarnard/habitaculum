@@ -1,4 +1,5 @@
 #include "hab_board.h"
+#include "hab_board_image.h"
 
 #include <stdlib.h>
 #include "sdkconfig.h"
@@ -7,6 +8,15 @@
 #include "freertos/task.h"
 
 static const char *TAG = "hab_board";
+
+// --- The board ID in the image (hab_board_image.h)
+
+_Static_assert(sizeof(CONFIG_HAB_BOARD_ID) <= sizeof(((hab_image_desc_t *)0)->board_id), "HAB_BOARD_ID too long");
+
+const __attribute__((section(".rodata_custom_desc"))) hab_image_desc_t hab_image_desc = {
+    .magic = HAB_IMAGE_DESC_MAGIC,
+    .board_id = CONFIG_HAB_BOARD_ID,
+};
 
 // --- Holding for setup, for any board: the setup button, or a still finger on the screen
 
@@ -89,7 +99,7 @@ void hab_board_watch_setup(uint32_t hold_ms, hab_board_hold_cb_t cb, hab_board_h
 // --- HAB_BOARD_NONE: a board with nothing on it
 
 #if CONFIG_HAB_BOARD_NONE
-static const hab_board_info_t s_info = {.id = "none", .name = "No board", .setup_button = -1};
+static const hab_board_info_t s_info = {.id = CONFIG_HAB_BOARD_ID, .name = "No board", .setup_button = -1};
 
 esp_err_t hab_board_init(void) { return ESP_OK; }
 const hab_board_info_t *hab_board_info(void) { return &s_info; }

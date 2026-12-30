@@ -9,6 +9,7 @@
 //   it off, 246/247 the buzzer), and a GT911 touch controller, interrupt on GPIO 1.
 // - Buttons: BOOT (GPIO 0) and RST. No real-time clock.
 #include "hab_board.h"
+#include "sdkconfig.h"
 #include "hab_board_rgb.h"
 
 #include "driver/gpio.h"
@@ -34,7 +35,7 @@ static const char *TAG = "crowpanel7";
 #define LCD_H 480
 
 static const hab_board_info_t s_info = {
-    .id = "elecrow_crowpanel_advance_7",
+    .id = CONFIG_HAB_BOARD_ID,
     .name = "Elecrow CrowPanel Advance 7.0\" (V1.3-V1.5)",
     .w = LCD_W,
     .h = LCD_H,

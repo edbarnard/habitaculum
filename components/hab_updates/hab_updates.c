@@ -3,6 +3,8 @@
 #include "hab_net_fetch.h"
 #include "hab_settings.h"
 #include "hab_wifi.h"
+#include "hab_board_image.h"
+#include "board_check.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -10,6 +12,8 @@
 
 #include "cJSON.h"
 #include "esp_app_desc.h"
+#include "esp_app_format.h"
+#include "esp_ota_ops.h"
 #include "esp_crt_bundle.h"
 #include "esp_https_ota.h"
 #include "esp_log.h"
@@ -53,6 +57,30 @@ bool hab_updates_project_ok(const char *name)
         }
     }
     return false;
+}
+
+// The image's board ID block sits right after the app description (hab_board_image.h).
+_Static_assert(HAB_IMAGE_DESC_OFFSET ==
+                   sizeof(esp_image_header_t) + sizeof(esp_image_segment_header_t) + sizeof(esp_app_desc_t),
+               "board ID block moved");
+
+bool hab_updates_board_ok(const esp_partition_t *part, char *board_id, size_t len)
+{
+    hab_image_desc_t d;
+    board_id[0] = '\0';
+    if (esp_partition_read(part, HAB_IMAGE_DESC_OFFSET, &d, sizeof(d)) != ESP_OK) {
+        return false;
+    }
+    if (d.magic != HAB_IMAGE_DESC_MAGIC) {
+        return true;  // from before board IDs: assume it was built for this board
+    }
+    char theirs[sizeof(d.board_id) + 1];
+    memcpy(theirs, d.board_id, sizeof(d.board_id));
+    theirs[sizeof(d.board_id)] = '\0';
+    strlcpy(board_id, theirs, len);
+    const char *mine = hab_image_desc.board_id;
+    return strcmp(theirs, "none") == 0 || strcmp(mine, "none") == 0 ||
+           strncmp(theirs, mine, sizeof(d.board_id)) == 0;
 }
 
 // --- branches
@@ -264,8 +292,21 @@ static void install(void)
         }
     }
     int shown = -1;
+    bool board_checked = false;
     while (!why) {
         err = esp_https_ota_perform(ota);
+        // As soon as the board ID block has been written, check it, so an image for another
+        // board stops here rather than after the whole download.
+        if (!board_checked &&
+            esp_https_ota_get_image_len_read(ota) >= HAB_IMAGE_DESC_OFFSET + (int)sizeof(hab_image_desc_t)) {
+            board_checked = true;
+            char board[33];
+            if (!hab_updates_board_ok(esp_ota_get_next_update_partition(NULL), board, sizeof(board))) {
+                ESP_LOGE(TAG, "Image is for board \"%s\", this is \"%s\"", board, hab_image_desc.board_id);
+                why = "Firmware for another board";
+                break;
+            }
+        }
         int size = esp_https_ota_get_image_size(ota);
         int pct = size > 0 ? (int)(100LL * esp_https_ota_get_image_len_read(ota) / size) : -1;
         if (pct >= 0 && pct / 5 != shown / 5) {  // redraw every 5 %

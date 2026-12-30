@@ -7,3 +7,5 @@ idf_component_register(
     REQUIRES esp_common
     PRIV_REQUIRES freertos log
 )
+# Keep the board ID block in every image that links hab_board, even if nothing reads it.
+target_link_libraries(${COMPONENT_LIB} INTERFACE "-u hab_image_desc")
