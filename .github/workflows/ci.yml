@@ -11,11 +11,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      # Only hab_screen_kit (not yet in the library) may use LVGL; nothing may use app code.
+      # Nothing in components/ may use LVGL: screen code lives in boards/ (and later hab_screen_kit).
       - name: Check component boundaries
         run: |
           if grep -rnE '#include *"(lvgl|esp_lvgl_port)\.h"' components/; then
-            echo "::error::A component other than hab_screen_kit includes LVGL"
+            echo "::error::A component under components/ includes LVGL"
             exit 1
           fi
 
@@ -26,27 +26,22 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        example: [hello_headless]
-        # esp32s3: the library runs on ESP32-S3 hardware (Porthole). esp32c3: no PSRAM, single core; builds only.
-        target: [esp32s3, esp32c3]
-        board: [generic]
-        # Board settings files (examples/<example>/boards/<board>.defaults), each built once.
+        # defaults: extra sdkconfig.defaults files (after the example's own), relative to the example.
+        # esp32s3 runs on hardware; esp32c3 (no PSRAM, single core) builds only.
         include:
-          - example: hello_headless
-            target: esp32s3
-            board: m5stack_sticks3
+          - {example: hello_headless, target: esp32s3, name: generic, defaults: ""}
+          - {example: hello_headless, target: esp32c3, name: generic, defaults: ""}
+          - {example: hello_headless, target: esp32s3, name: m5stack_sticks3, defaults: "boards/m5stack_sticks3.defaults"}
+          - {example: hello_panel, target: esp32s3, name: elecrow_crowpanel_advance_7, defaults: "../../boards/hab_board_elecrow_crowpanel_advance_7/sdkconfig.defaults"}
     steps:
       - uses: actions/checkout@v4
-      - name: Build ${{ matrix.example }} for ${{ matrix.target }} (${{ matrix.board }})
+      - name: Build ${{ matrix.example }} for ${{ matrix.target }} (${{ matrix.name }})
         shell: bash
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           . "$IDF_PATH/export.sh"
           cd examples/${{ matrix.example }}
-          if [[ "${{ matrix.board }}" == generic ]]; then
-            idf.py set-target ${{ matrix.target }}
-            idf.py build
-          else
-            idf.py -D IDF_TARGET=${{ matrix.target }} \
-              -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.defaults.${{ matrix.target }};boards/${{ matrix.board }}.defaults" build
-          fi
+          defaults="sdkconfig.defaults"
+          [[ -f sdkconfig.defaults.${{ matrix.target }} ]] && defaults="$defaults;sdkconfig.defaults.${{ matrix.target }}"
+          [[ -n "${{ matrix.defaults }}" ]] && defaults="$defaults;${{ matrix.defaults }}"
+          idf.py -D IDF_TARGET=${{ matrix.target }} -D "SDKCONFIG_DEFAULTS=$defaults" build

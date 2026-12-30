@@ -5,7 +5,8 @@ ESP-IDF components for small Wi-Fi devices, the parts every gadget needs before 
 - **Wi-Fi setup** through a setup network with a captive page and a QR code;
 - a **settings web page**;
 - **firmware updates**, pushed over Wi-Fi or pulled from GitHub releases with branch channels;
-- **internet time**.
+- **internet time**;
+- a **board API** for the screen, touch, backlight and buttons, with boards chosen in menuconfig.
 
 *Habitaculum* is Latin for "a little dwelling", and the root of *binnacle*: the stand that houses a ship's compass.
 
@@ -21,8 +22,9 @@ It was extracted from [Porthole](https://github.com/edbarnard/porthole), a round
 | `hab_updates` | `hab_updates.h` | Firmware upload (`POST /ota`) and updates from GitHub releases. Rollback if new firmware doesn't come up |
 | `hab_timekeeping` | `hab_time.h` | Time zone, NTP, and the board's real-time clock if it has one (you pass read/write functions) |
 | `hab_net_fetch` | `hab_net_fetch.h` | HTTPS GET into a buffer, in PSRAM when there is some, following redirects |
+| `hab_board` | `hab_board.h`, `hab_board_display.h` | One API for the board: what it has, backlight, buttons, real-time clock, buzzer, the setup button, and starting the screen with LVGL. The board itself is a component under `boards/` (see *Boards*) |
 
-None of them draws anything. They post **events** on the default event loop, and the app shows those on a screen, an LED or in the log:
+None of them draws anything (`hab_board` starts the screen but leaves drawing to the app). They post **events** on the default event loop, and the app shows those on a screen, an LED or in the log:
 
 | Event | Data | Meaning |
 |---|---|---|
@@ -83,6 +85,36 @@ hab_updates_confirm_when_healthy();
 
 [`examples/hello_headless`](examples/hello_headless) is a complete app for a board without a screen. Holding its BOOT button for 5 seconds opens setup. Settings for particular boards are in [`examples/hello_headless/boards/`](examples/hello_headless/boards), each with its build command, e.g. the M5Stack StickS3 (KEY1 opens setup; its screen stays off).
 
+[`examples/hello_panel`](examples/hello_panel) is the same with a screen: one LVGL screen showing setup (with its QR code), the settings address and the update badge, plus a brightness slider. Build it for a board by adding the board's settings:
+
+```sh
+cd examples/hello_panel
+idf.py -B build-crowpanel -D SDKCONFIG=build-crowpanel/sdkconfig \
+  -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;../../boards/hab_board_elecrow_crowpanel_advance_7/sdkconfig.defaults" build
+```
+
+### Boards
+
+A board is a component under [`boards/`](boards), chosen in menuconfig (*Habitaculum board*). Its `sdkconfig.defaults` selects it and sets the chip, flash, PSRAM and memory options; add that file after your own in `SDKCONFIG_DEFAULTS`. In `main/idf_component.yml` list `hab_board`, the board, and the board's group code (`boards/hab_board_rgb` for RGB-panel boards). Only the chosen board is compiled.
+
+```c
+#include "hab_board.h"
+#include "hab_board_display.h"   // only with a screen; you'll want lvgl.h too
+
+ESP_ERROR_CHECK(hab_board_init());               // backlight starts off
+hab_board_display_start();                       // LVGL task, screen and touch
+hab_board_display_lock(0);  /* build your screen */  hab_board_display_unlock();
+hab_board_backlight_set(100);
+hab_board_watch_setup_button(5000, hab_wifi_setup_request);
+```
+
+| Board | Component | Status |
+|---|---|---|
+| Elecrow CrowPanel Advance 7.0" (V1.3-V1.5): 800x480 RGB, GT911 touch | `hab_board_elecrow_crowpanel_advance_7` | Tested with `hello_panel` (V1.5): picture, touch, backlight, BOOT for setup, pushed updates |
+| None (screenless, or the app drives the hardware) | `hab_board` with `HAB_BOARD_NONE` | Default |
+
+The M5Stack StickS3 runs `hello_headless` with its screen off (settings in `examples/hello_headless/boards/`); its board component is next. The Waveshare ESP32-S3-Touch-LCD-2.1 (Porthole's board) moves here after that.
+
 ### Adding to the settings page
 
 - **`hab_web_add_section()`:** fields inside the main form. You provide `render`, `validate` and `save` callbacks that read the posted form with `hab_web_form_get()`. They are saved together with the library's fields. In setup mode they are saved only after Wi-Fi has been joined.
@@ -118,7 +150,7 @@ There is no signature check. The download is HTTPS from a repository fixed at bu
 
 | Chip | Status |
 |---|---|
-| ESP32-S3 (with or without PSRAM) | Runs on hardware: Porthole (Waveshare ESP32-S3-Touch-LCD-2.1) and `hello_headless` on the M5Stack StickS3 (ESP32-S3-PICO-1) |
+| ESP32-S3 (with or without PSRAM) | Runs on hardware: Porthole (Waveshare ESP32-S3-Touch-LCD-2.1), `hello_headless` on the M5Stack StickS3 (ESP32-S3-PICO-1) and the CrowPanel Advance 7.0", `hello_panel` on the CrowPanel |
 | ESP32-C3 | Builds only, not tested on hardware. No PSRAM, so large downloads and memory sizes will need tuning |
 
 CI builds the examples for each chip with ESP-IDF 5.5. Plans for board support, a screen kit and more chips: [docs/library-plan.md](https://github.com/edbarnard/porthole/blob/main/docs/library-plan.md) in Porthole.

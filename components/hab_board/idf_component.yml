@@ -1,0 +1,6 @@
+version: "0.2.0"
+description: "Habitaculum: one board API (screen, touch, backlight, buttons, clock) with the board chosen in menuconfig"
+license: "BSD-3-Clause"
+url: "https://github.com/edbarnard/habitaculum"
+dependencies:
+  idf: ">=5.5"

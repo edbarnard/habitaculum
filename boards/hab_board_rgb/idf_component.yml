@@ -1,0 +1,8 @@
+version: "0.2.0"
+description: "Habitaculum: shared code for boards with an RGB parallel screen (ESP32-S3): panel, frame buffers, LVGL"
+license: "BSD-3-Clause"
+url: "https://github.com/edbarnard/habitaculum"
+dependencies:
+  idf: ">=5.5"
+  lvgl/lvgl: "~9.5.0"
+  espressif/esp_lvgl_port: "^2.9.2"

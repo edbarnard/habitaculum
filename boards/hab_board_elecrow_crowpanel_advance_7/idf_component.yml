@@ -1,0 +1,6 @@
+version: "0.2.0"
+description: "Habitaculum board: Elecrow CrowPanel Advance 7.0\" (V1.3-V1.5), 800x480 RGB, GT911 touch"
+license: "BSD-3-Clause"
+url: "https://github.com/edbarnard/habitaculum"
+dependencies:
+  idf: ">=5.5"

@@ -1,0 +1,23 @@
+menu "Habitaculum board"
+
+    choice HAB_BOARD
+        prompt "Board"
+        default HAB_BOARD_NONE
+        help
+            The board this firmware runs on. Each choice has a component under boards/,
+            which the app lists as a dependency; only the chosen one is compiled. A board's
+            sdkconfig.defaults selects it.
+
+        config HAB_BOARD_NONE
+            bool "None (no screen, or the app drives the hardware itself)"
+
+        config HAB_BOARD_ELECROW_CROWPANEL_ADVANCE_7
+            bool "Elecrow CrowPanel Advance 7.0\" (V1.3-V1.5)"
+            select HAB_BOARD_GROUP_RGB
+    endchoice
+
+    # Board groups: the shared code a board builds on (hab_board_rgb, ...).
+    config HAB_BOARD_GROUP_RGB
+        bool
+
+endmenu
