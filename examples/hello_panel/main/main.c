@@ -2,8 +2,10 @@
 // on one LVGL screen, on whichever board was chosen in menuconfig.
 //
 // First start: scan the QR code on screen (or join "Hello-Setup-XXXX") with a phone; the setup
-// page opens. After that the screen shows the settings address. Hold the board's setup button
-// (BOOT on the CrowPanel and the Waveshare 2.1) for 5 seconds to open setup again. The slider sets the backlight.
+// page opens. After that the screen shows the settings address. Hold a finger still on the
+// screen, or hold the board's setup button (BOOT on the CrowPanel and the Waveshare 2.1), for
+// 8 seconds to open setup again; a countdown shows from 2 seconds in. The slider sets the
+// backlight.
 #include "hab_board.h"
 #include "hab_board_display.h"
 #include "hab_settings.h"
@@ -29,19 +31,39 @@ static lv_obj_t *s_info;     // how to join, or the settings address
 static lv_obj_t *s_badge;    // "Update available"
 static lv_obj_t *s_badge_label;
 static bool s_badge_armed;   // tapped once; the next tap installs
+static char s_status_text[32] = "Starting";  // what s_status says when no setup countdown is showing
+static bool s_counting;      // the setup countdown is in s_status
 
 static void set_status(const char *status, const char *info, const char *qr)
 {
     if (!hab_board_display_lock(1000)) {
         return;
     }
-    lv_label_set_text(s_status, status);
+    strlcpy(s_status_text, status, sizeof(s_status_text));
+    if (!s_counting) {
+        lv_label_set_text(s_status, status);
+    }
     lv_label_set_text(s_info, info ? info : "");
     if (qr) {
         lv_qrcode_update(s_qr, qr, strlen(qr));
         lv_obj_remove_flag(s_qr, LV_OBJ_FLAG_HIDDEN);
     } else {
         lv_obj_add_flag(s_qr, LV_OBJ_FLAG_HIDDEN);
+    }
+    hab_board_display_unlock();
+}
+
+// Held for setup: count down in the status line, and put it back when the hold ends.
+static void setup_countdown(uint32_t seconds_left)
+{
+    if (!hab_board_display_lock(1000)) {
+        return;
+    }
+    s_counting = seconds_left > 0;
+    if (s_counting) {
+        lv_label_set_text_fmt(s_status, "Keep holding for setup  %u", (unsigned)seconds_left);
+    } else {
+        lv_label_set_text(s_status, s_status_text);
     }
     hab_board_display_unlock();
 }
@@ -210,11 +232,15 @@ void app_main(void)
     const hab_wifi_config_t wifi = {.product = "Hello"};
     hab_wifi_start(&wifi);
     hab_time_start_sntp();
-    const hab_web_config_t web = {.device = "panel", .setup_hint = "hold its setup button for 5 seconds"};
+    const hab_web_config_t web = {
+        .device = "panel",
+        .setup_hint = (b->inputs & HAB_IN_TOUCH) ? "hold a finger on its screen for 8 seconds"
+                                                 : "hold its setup button for 8 seconds",
+    };
     hab_web_start(&web);
     const hab_updates_config_t updates = {.firmware_file = "hello_panel.bin", .user_agent = "hab-hello"};
     hab_updates_start(&updates);
     hab_updates_confirm_when_healthy();
 
-    hab_board_watch_setup_button(5000, hab_wifi_setup_request);
+    hab_board_watch_setup(8000, hab_wifi_setup_request, setup_countdown);
 }

@@ -52,11 +52,29 @@ esp_err_t hab_board_rtc_write(const struct tm *utc);
 
 void hab_board_buzzer(bool on);  // does nothing without HAB_HAS_BUZZER
 
-// Call `cb` (from a small task of its own) once the board's setup button has been held for
-// `hold_ms`; again only after it has been released. Does nothing if the board has no setup
-// button. Typically: hab_board_watch_setup_button(5000, hab_wifi_setup_request).
+// Opening Wi-Fi setup at the device: holding the board's setup button, or (on a touch board
+// with the screen started) holding a finger still on the screen, for `hold_ms` (8000 is
+// Habitaculum's usual). Either one counts. A finger that moves more than about 20 px starts
+// the count again, so slow drags and scrolls don't open setup.
+//
+// `cb` runs once the hold is long enough, and again only after everything has been released.
+// `hint`, if not NULL, is called once a hold has lasted 2 s with the whole seconds left, again
+// each time that number changes, and with 0 when the hold ends (released, moved, done or
+// paused) so the app can take its countdown down. Both run in a small task of the library's:
+// take the display lock before drawing. Typically:
+//     hab_board_watch_setup(8000, hab_wifi_setup_request, show_countdown);
 typedef void (*hab_board_hold_cb_t)(void);
-void hab_board_watch_setup_button(uint32_t hold_ms, hab_board_hold_cb_t cb);
+typedef void (*hab_board_hint_cb_t)(uint32_t seconds_left);
+void hab_board_watch_setup(uint32_t hold_ms, hab_board_hold_cb_t cb, hab_board_hint_cb_t hint);
+
+// Pause (false) or resume (true) the screen hold, for screens where holding a finger down
+// already means something (drawing, a press-and-hold menu). The setup button keeps working.
+void hab_board_setup_hold_enable(bool enable);
+
+// For board and group code: where the setup watcher reads the touch screen. `read` returns
+// true and the point while touched; it must be cheap and safe to call from any task.
+typedef bool (*hab_board_touch_state_t)(uint16_t *x, uint16_t *y);
+void hab_board_set_touch_state(hab_board_touch_state_t read);
 
 #ifdef __cplusplus
 }

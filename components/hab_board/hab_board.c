@@ -1,5 +1,6 @@
 #include "hab_board.h"
 
+#include <stdlib.h>
 #include "sdkconfig.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
@@ -7,40 +8,82 @@
 
 static const char *TAG = "hab_board";
 
-// --- The setup button, for any board
+// --- Holding for setup, for any board: the setup button, or a still finger on the screen
+
+#define TICK_MS 50
+#define HINT_AFTER_MS 2000
+#define STILL_PX 20  // a finger that moves further than this starts the count again
 
 static uint32_t s_hold_ms;
 static hab_board_hold_cb_t s_hold_cb;
+static hab_board_hint_cb_t s_hint_cb;
+static volatile hab_board_touch_state_t s_touch_state;
+static volatile bool s_touch_hold_on = true;
+
+void hab_board_set_touch_state(hab_board_touch_state_t read)
+{
+    s_touch_state = read;
+}
+
+void hab_board_setup_hold_enable(bool enable)
+{
+    s_touch_hold_on = enable;
+}
 
 static void hold_task(void *arg)
 {
     const int button = hab_board_info()->setup_button;
-    uint32_t held = 0;
+    uint32_t button_held = 0, touch_held = 0, hinted = 0;
+    uint16_t x0 = 0, y0 = 0;
     bool fired = false;
     for (;;) {
-        vTaskDelay(pdMS_TO_TICKS(50));
-        if (!hab_board_button_pressed(button)) {
-            held = 0;
-            fired = false;
-            continue;
+        vTaskDelay(pdMS_TO_TICKS(TICK_MS));
+
+        bool button_down = button >= 0 && hab_board_button_pressed(button);
+        button_held = button_down ? button_held + TICK_MS : 0;
+
+        uint16_t x, y;
+        hab_board_touch_state_t read = s_touch_state;
+        bool touch_down = s_touch_hold_on && read && read(&x, &y);
+        if (!touch_down) {
+            touch_held = 0;
+        } else if (touch_held == 0 || abs(x - x0) > STILL_PX || abs(y - y0) > STILL_PX) {
+            x0 = x;  // a new touch, or the finger moved: count from here
+            y0 = y;
+            touch_held = TICK_MS;
+        } else {
+            touch_held += TICK_MS;
         }
-        held += 50;
-        if (held >= s_hold_ms && !fired) {
+
+        uint32_t held = button_held > touch_held ? button_held : touch_held;
+        if (held == 0) {
+            fired = false;  // everything released: ready for the next hold
+        }
+        uint32_t left = 0;
+        if (!fired && held >= HINT_AFTER_MS && held < s_hold_ms) {
+            left = (s_hold_ms - held + 999) / 1000;
+        }
+        if (left != hinted && s_hint_cb) {
+            s_hint_cb(left);
+        }
+        hinted = left;
+        if (!fired && held >= s_hold_ms) {
             fired = true;
-            ESP_LOGI(TAG, "Setup button held");
+            ESP_LOGI(TAG, "Held for setup (%s)", button_held >= s_hold_ms ? "button" : "screen");
             s_hold_cb();
         }
     }
 }
 
-void hab_board_watch_setup_button(uint32_t hold_ms, hab_board_hold_cb_t cb)
+void hab_board_watch_setup(uint32_t hold_ms, hab_board_hold_cb_t cb, hab_board_hint_cb_t hint)
 {
-    if (s_hold_cb || !cb || hab_board_info()->setup_button < 0) {
+    if (s_hold_cb || !cb) {
         return;
     }
     s_hold_ms = hold_ms;
+    s_hint_cb = hint;
     s_hold_cb = cb;
-    xTaskCreate(hold_task, "hab_hold", 2560, NULL, 3, NULL);
+    xTaskCreate(hold_task, "hab_hold", 4096, NULL, 3, NULL);
 }
 
 // --- HAB_BOARD_NONE: a board with nothing on it

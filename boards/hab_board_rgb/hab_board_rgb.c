@@ -1,4 +1,5 @@
 #include "hab_board_rgb.h"
+#include "hab_board.h"
 
 #include "esp_lcd_panel_ops.h"
 #include "esp_lcd_panel_rgb.h"
@@ -8,6 +9,7 @@
 static const char *TAG = "hab_rgb";
 
 static hab_rgb_touch_read_t s_touch_read;
+static volatile uint32_t s_touch_last;  // pressed << 31 | x << 16 | y: one word, so readers see one reading
 
 static void touch_read_cb(lv_indev_t *indev, lv_indev_data_t *data)
 {
@@ -17,9 +19,21 @@ static void touch_read_cb(lv_indev_t *indev, lv_indev_data_t *data)
         data->point.x = x;
         data->point.y = y;
         data->state = LV_INDEV_STATE_PRESSED;
+        s_touch_last = 1u << 31 | (uint32_t)(x & 0x7FFF) << 16 | y;
     } else {
         data->state = LV_INDEV_STATE_RELEASED;
+        s_touch_last = 0;
     }
+}
+
+// For the setup hold (hab_board_watch_setup): the last reading LVGL took, so the touch chip
+// has only one reader.
+static bool touch_state(uint16_t *x, uint16_t *y)
+{
+    uint32_t v = s_touch_last;
+    *x = (v >> 16) & 0x7FFF;
+    *y = v & 0xFFFF;
+    return v >> 31;
 }
 
 lv_display_t *hab_rgb_display_start(const hab_rgb_panel_t *p)
@@ -94,6 +108,7 @@ lv_display_t *hab_rgb_display_start(const hab_rgb_panel_t *p)
         lv_indev_set_display(touch, disp);
         lv_indev_set_read_cb(touch, touch_read_cb);
         lvgl_port_unlock();
+        hab_board_set_touch_state(touch_state);
     }
     ESP_LOGI(TAG, "%ux%u RGB panel at %lu MHz, 2 frame buffers in PSRAM, bounce %u px; LVGL %d.%d.%d",
              p->w, p->h, (unsigned long)(p->pclk_hz / 1000000), (unsigned)bounce_px, LVGL_VERSION_MAJOR,

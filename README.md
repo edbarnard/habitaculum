@@ -107,8 +107,10 @@ ESP_ERROR_CHECK(hab_board_init());               // backlight starts off
 hab_board_display_start();                       // LVGL task, screen and touch
 hab_board_display_lock(0);  /* build your screen */  hab_board_display_unlock();
 hab_board_backlight_set(100);
-hab_board_watch_setup_button(5000, hab_wifi_setup_request);
+hab_board_watch_setup(8000, hab_wifi_setup_request, show_countdown);
 ```
+
+**Opening setup at the device:** `hab_board_watch_setup()` opens Wi-Fi setup when the board's setup button is held, or, on a touch board, when a finger is held still on the screen, so a panel whose buttons are hidden behind it can still be set up. A finger that moves more than about 20 px starts the count again, so drags and scrolls don't count. The optional `show_countdown(seconds_left)` lets the app show a countdown from 2 seconds in (0 takes it down). `hab_board_setup_hold_enable(false)` pauses the screen hold on screens where holding already means something; the button keeps working.
 
 | Board | Component | Status |
 |---|---|---|
