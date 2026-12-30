@@ -81,7 +81,7 @@ hab_updates_start(&(hab_updates_config_t){.firmware_file = "myapp.bin", .user_ag
 hab_updates_confirm_when_healthy();
 ```
 
-[`examples/hello_headless`](examples/hello_headless) is a complete app for a board without a screen. Holding its BOOT button for 5 seconds opens setup.
+[`examples/hello_headless`](examples/hello_headless) is a complete app for a board without a screen. Holding its BOOT button for 5 seconds opens setup. Settings for particular boards are in [`examples/hello_headless/boards/`](examples/hello_headless/boards), each with its build command, e.g. the M5Stack StickS3 (KEY1 opens setup; its screen stays off).
 
 ### Adding to the settings page
 
@@ -118,7 +118,7 @@ There is no signature check. The download is HTTPS from a repository fixed at bu
 
 | Chip | Status |
 |---|---|
-| ESP32-S3 (with or without PSRAM) | Runs on hardware (Porthole) |
+| ESP32-S3 (with or without PSRAM) | Runs on hardware: Porthole (Waveshare ESP32-S3-Touch-LCD-2.1) and `hello_headless` on the M5Stack StickS3 (ESP32-S3-PICO-1) |
 | ESP32-C3 | Builds only, not tested on hardware. No PSRAM, so large downloads and memory sizes will need tuning |
 
 CI builds the examples for each chip with ESP-IDF 5.5. Plans for board support, a screen kit and more chips: [docs/library-plan.md](https://github.com/edbarnard/porthole/blob/main/docs/library-plan.md) in Porthole.

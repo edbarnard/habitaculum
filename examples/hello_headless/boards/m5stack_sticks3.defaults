@@ -1,0 +1,8 @@
+# M5Stack StickS3 (ESP32-S3-PICO-1-N8R8: 8 MB flash, 8 MB octal PSRAM).
+# Build with (from examples/hello_headless):
+#   idf.py -B build-sticks3 -D SDKCONFIG=build-sticks3/sdkconfig -D IDF_TARGET=esp32s3 \
+#     -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.defaults.esp32s3;boards/m5stack_sticks3.defaults" build
+# The screen stays off: this example has no display code.
+
+# KEY1, the large front button, held for 5 s opens setup (it reads low when pressed).
+CONFIG_HELLO_BUTTON_GPIO=11

@@ -29,13 +29,24 @@ jobs:
         example: [hello_headless]
         # esp32s3: the library runs on ESP32-S3 hardware (Porthole). esp32c3: no PSRAM, single core; builds only.
         target: [esp32s3, esp32c3]
+        board: [generic]
+        # Board settings files (examples/<example>/boards/<board>.defaults), each built once.
+        include:
+          - example: hello_headless
+            target: esp32s3
+            board: m5stack_sticks3
     steps:
       - uses: actions/checkout@v4
-      - name: Build ${{ matrix.example }} for ${{ matrix.target }}
+      - name: Build ${{ matrix.example }} for ${{ matrix.target }} (${{ matrix.board }})
         shell: bash
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           . "$IDF_PATH/export.sh"
           cd examples/${{ matrix.example }}
-          idf.py set-target ${{ matrix.target }}
-          idf.py build
+          if [[ "${{ matrix.board }}" == generic ]]; then
+            idf.py set-target ${{ matrix.target }}
+            idf.py build
+          else
+            idf.py -D IDF_TARGET=${{ matrix.target }} \
+              -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.defaults.${{ matrix.target }};boards/${{ matrix.board }}.defaults" build
+          fi
