@@ -93,6 +93,8 @@ idf.py -B build-crowpanel -D SDKCONFIG=build-crowpanel/sdkconfig \
   -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;../../boards/hab_board_elecrow_crowpanel_advance_7/sdkconfig.defaults" build
 ```
 
+For the Waveshare 2.1, use `build-ws21` and `boards/hab_board_waveshare_s3_lcd_2_1/sdkconfig.defaults`. On a round screen the layout moves in from the edges.
+
 ### Boards
 
 A board is a component under [`boards/`](boards), chosen in menuconfig (*Habitaculum board*). Its `sdkconfig.defaults` selects it and sets the chip, flash, PSRAM and memory options; add that file after your own in `SDKCONFIG_DEFAULTS`. In `main/idf_component.yml` list `hab_board`, the board, and the board's group code (`boards/hab_board_rgb` for RGB-panel boards). Only the chosen board is compiled.
@@ -111,9 +113,10 @@ hab_board_watch_setup_button(5000, hab_wifi_setup_request);
 | Board | Component | Status |
 |---|---|---|
 | Elecrow CrowPanel Advance 7.0" (V1.3-V1.5): 800x480 RGB, GT911 touch | `hab_board_elecrow_crowpanel_advance_7` | Tested with `hello_panel` (V1.5): picture, touch, backlight, BOOT for setup, pushed updates |
+| Waveshare ESP32-S3-Touch-LCD-2.1: 480x480 round RGB (ST7701S), CST820 touch, PCF85063 RTC | `hab_board_waveshare_s3_lcd_2_1` | Porthole's board code, moved unchanged. Tested with `hello_panel`: picture, touch, backlight, BOOT for setup, setup QR, settings page |
 | None (screenless, or the app drives the hardware) | `hab_board` with `HAB_BOARD_NONE` | Default |
 
-The M5Stack StickS3 runs `hello_headless` with its screen off (settings in `examples/hello_headless/boards/`); its board component is next. The Waveshare ESP32-S3-Touch-LCD-2.1 (Porthole's board) moves here after that.
+The M5Stack StickS3 runs `hello_headless` with its screen off (settings in `examples/hello_headless/boards/`); its board component comes after Porthole moves to `hab_board`.
 
 ### Adding to the settings page
 
@@ -150,7 +153,7 @@ There is no signature check. The download is HTTPS from a repository fixed at bu
 
 | Chip | Status |
 |---|---|
-| ESP32-S3 (with or without PSRAM) | Runs on hardware: Porthole (Waveshare ESP32-S3-Touch-LCD-2.1), `hello_headless` on the M5Stack StickS3 (ESP32-S3-PICO-1) and the CrowPanel Advance 7.0", `hello_panel` on the CrowPanel |
+| ESP32-S3 (with or without PSRAM) | Runs on hardware: Porthole (Waveshare ESP32-S3-Touch-LCD-2.1), `hello_headless` on the M5Stack StickS3 (ESP32-S3-PICO-1) and the CrowPanel Advance 7.0", `hello_panel` on the CrowPanel and the Waveshare 2.1 |
 | ESP32-C3 | Builds only, not tested on hardware. No PSRAM, so large downloads and memory sizes will need tuning |
 
 CI builds the examples for each chip with ESP-IDF 5.5. Plans for board support, a screen kit and more chips: [docs/library-plan.md](https://github.com/edbarnard/porthole/blob/main/docs/library-plan.md) in Porthole.

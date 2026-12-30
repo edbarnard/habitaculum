@@ -33,6 +33,7 @@ jobs:
           - {example: hello_headless, target: esp32c3, name: generic, defaults: ""}
           - {example: hello_headless, target: esp32s3, name: m5stack_sticks3, defaults: "boards/m5stack_sticks3.defaults"}
           - {example: hello_panel, target: esp32s3, name: elecrow_crowpanel_advance_7, defaults: "../../boards/hab_board_elecrow_crowpanel_advance_7/sdkconfig.defaults"}
+          - {example: hello_panel, target: esp32s3, name: waveshare_s3_lcd_2_1, defaults: "../../boards/hab_board_waveshare_s3_lcd_2_1/sdkconfig.defaults"}
     steps:
       - uses: actions/checkout@v4
       - name: Build ${{ matrix.example }} for ${{ matrix.target }} (${{ matrix.name }})

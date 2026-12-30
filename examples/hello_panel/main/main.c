@@ -3,7 +3,7 @@
 //
 // First start: scan the QR code on screen (or join "Hello-Setup-XXXX") with a phone; the setup
 // page opens. After that the screen shows the settings address. Hold the board's setup button
-// (BOOT on the CrowPanel) for 5 seconds to open setup again. The slider sets the backlight.
+// (BOOT on the CrowPanel and the Waveshare 2.1) for 5 seconds to open setup again. The slider sets the backlight.
 #include "hab_board.h"
 #include "hab_board_display.h"
 #include "hab_settings.h"
@@ -129,7 +129,8 @@ static void build_screen(void)
     lv_obj_set_style_text_color(scr, lv_color_hex(0xE8ECF2), 0);
     lv_obj_set_flex_flow(scr, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(scr, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_row(scr, 12, 0);
+    // A round screen is narrow near the top and bottom: keep everything closer to the middle.
+    lv_obj_set_style_pad_row(scr, b->round ? 6 : 12, 0);
     lv_obj_remove_flag(scr, LV_OBJ_FLAG_SCROLLABLE);
 
     lv_obj_t *title = lv_label_create(scr);
@@ -141,7 +142,8 @@ static void build_screen(void)
     lv_obj_set_style_text_color(s_status, lv_color_hex(0x7FC8F8), 0);
     lv_label_set_text(s_status, "Starting");
 
-    int qr_size = (b->w < b->h ? b->w : b->h) * 2 / 5;
+    int side = b->w < b->h ? b->w : b->h;
+    int qr_size = b->round ? side / 3 : side * 2 / 5;
     s_qr = lv_qrcode_create(scr);
     lv_qrcode_set_size(s_qr, qr_size);
     lv_qrcode_set_dark_color(s_qr, lv_color_black());
@@ -174,7 +176,8 @@ static void build_screen(void)
     lv_obj_t *foot = lv_label_create(scr);
     lv_obj_set_style_text_font(foot, &lv_font_montserrat_14, 0);
     lv_obj_set_style_text_color(foot, lv_color_hex(0x8A93A6), 0);
-    lv_label_set_text_fmt(foot, "%s  %s", b->name, app->version);
+    lv_obj_set_style_text_align(foot, LV_TEXT_ALIGN_CENTER, 0);
+    lv_label_set_text_fmt(foot, b->round ? "%s\n%s" : "%s  %s", b->name, app->version);
 }
 
 void app_main(void)

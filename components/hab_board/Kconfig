@@ -14,6 +14,10 @@ menu "Habitaculum board"
         config HAB_BOARD_ELECROW_CROWPANEL_ADVANCE_7
             bool "Elecrow CrowPanel Advance 7.0\" (V1.3-V1.5)"
             select HAB_BOARD_GROUP_RGB
+
+        config HAB_BOARD_WAVESHARE_S3_LCD_2_1
+            bool "Waveshare ESP32-S3-Touch-LCD-2.1 (480x480 round)"
+            select HAB_BOARD_GROUP_RGB
     endchoice
 
     # Board groups: the shared code a board builds on (hab_board_rgb, ...).

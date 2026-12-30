@@ -1,0 +1,6 @@
+version: "0.2.0"
+description: "Habitaculum board: Waveshare ESP32-S3-Touch-LCD-2.1, 480x480 round RGB (ST7701S), CST820 touch, PCF85063 RTC"
+license: "BSD-3-Clause"
+url: "https://github.com/edbarnard/habitaculum"
+dependencies:
+  idf: ">=5.5"
