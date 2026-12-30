@@ -54,7 +54,15 @@ dependencies:
   # ... and hab_settings_store, hab_updates, hab_timekeeping, hab_net_fetch as needed
 ```
 
-The components' own dependencies (for example `espressif/mdns`) are downloaded automatically. To work on the library and an app together, add `override_path: ../../habitaculum/components/<name>` to an entry. That makes the build use your local checkout. Don't commit it.
+The components' outside dependencies (for example `espressif/mdns`) are downloaded automatically. Their dependencies on each other are not yet: list these too.
+
+| If you use | Also list |
+|---|---|
+| `hab_wifi_setup` | `hab_settings_store` |
+| `hab_updates` | `hab_settings_store`, `hab_wifi_setup`, `hab_net_fetch` |
+| `hab_web_settings` | `hab_settings_store`, `hab_wifi_setup`, `hab_updates`, `hab_net_fetch` |
+
+`hab_settings_store`, `hab_net_fetch` and `hab_timekeeping` stand alone. To work on the library and an app together, add `override_path: ../../habitaculum/components/<name>` to an entry. That makes the build use your local checkout. Don't commit it.
 
 Then, in `app_main`:
 
