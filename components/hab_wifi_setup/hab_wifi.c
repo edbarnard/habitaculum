@@ -84,8 +84,8 @@ bool hab_wifi_name_valid(const char *name)
 void hab_wifi_forget(void)
 {
     hab_settings_forget_wifi();
-    // Also any copy left in the Wi-Fi driver's own storage (firmware that saved the network
-    // there): hab_wifi_start() would otherwise adopt it again on the next start.
+    // Also any copy left in the Wi-Fi driver's own storage by earlier firmware, so no copy
+    // of the password stays behind.
     esp_wifi_restore();
 }
 
@@ -175,16 +175,9 @@ void hab_wifi_start(const hab_wifi_config_t *cfg)
     ESP_ERROR_CHECK(esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, on_event, NULL));
     ESP_ERROR_CHECK(esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, on_event, NULL));
 
-    // Firmware that kept the network in the Wi-Fi driver's own storage: adopt it once, so
-    // updating doesn't knock the device off the network.
-    wifi_config_t wc = {0};
-    if (!ssid[0] && esp_wifi_get_config(WIFI_IF_STA, &wc) == ESP_OK && wc.sta.ssid[0]) {
-        strlcpy(ssid, (const char *)wc.sta.ssid, sizeof(ssid));
-        strlcpy(pass, (const char *)wc.sta.password, sizeof(pass));
-        hab_settings_set_wifi(ssid, pass);
-        ESP_LOGI(TAG, "Adopted the network saved by earlier firmware");
-    }
-    // From here on hab_settings holds the only copy.
+    // hab_settings holds the only copy of the network: the driver keeps it in memory only.
+    // A network another firmware left in the driver's own storage is ignored, so a board
+    // flashed over other firmware starts in setup.
     ESP_ERROR_CHECK(esp_wifi_set_storage(WIFI_STORAGE_RAM));
 
     ESP_ERROR_CHECK(mdns_init());
