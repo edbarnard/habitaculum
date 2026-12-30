@@ -216,6 +216,12 @@ void hab_board_buzzer(bool on)
     }
 }
 
+esp_err_t hab_board_battery_read(hab_board_battery_t *out)
+{
+    (void)out;
+    return ESP_ERR_NOT_SUPPORTED;
+}
+
 // --- hab_board_display.h
 
 lv_display_t *hab_board_display_start(void)

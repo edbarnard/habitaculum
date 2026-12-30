@@ -52,6 +52,14 @@ esp_err_t hab_board_rtc_write(const struct tm *utc);
 
 void hab_board_buzzer(bool on);  // does nothing without HAB_HAS_BUZZER
 
+// The battery, on boards with one (HAB_HAS_BATTERY); ESP_ERR_NOT_SUPPORTED otherwise.
+typedef struct {
+    uint16_t mv;          // battery voltage; reads high while charging
+    uint8_t percent;      // rough charge estimate from the voltage (a LiPo cell's curve), 0-100
+    bool external_power;  // running from USB or other outside power (charging if not full)
+} hab_board_battery_t;
+esp_err_t hab_board_battery_read(hab_board_battery_t *out);
+
 // Opening Wi-Fi setup at the device: holding the board's setup button, or (on a touch board
 // with the screen started) holding a finger still on the screen, for `hold_ms` (8000 is
 // Habitaculum's usual). Either one counts. A finger that moves more than about 20 px starts

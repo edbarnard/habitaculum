@@ -18,11 +18,11 @@ It was extracted from [Porthole](https://github.com/edbarnard/porthole), a round
 |---|---|---|
 | `hab_settings_store` | `hab_settings.h` | Saved settings in NVS, under one namespace chosen by the app: Wi-Fi, device name, time zone, admin password (salted SHA-256), plus get/set helpers for the app's own values |
 | `hab_wifi_setup` | `hab_wifi.h` | Joins the saved network, reconnecting automatically, or opens the setup network `<Product>-Setup-XXXX` with captive DNS. Also mDNS (`<name>.local`) |
-| `hab_web_settings` | `hab_web.h` | Web server and settings page: device name, Wi-Fi, time zone, admin password, updates, Forget Wi-Fi, factory reset, `/status`, firmware upload. Apps add their own blocks, form sections and URLs |
+| `hab_web_settings` | `hab_web.h` | Web server and settings page: device name, Wi-Fi, time zone, admin password, updates, Forget Wi-Fi, factory reset, `/status` (with the battery on boards that have one), firmware upload. Apps add their own blocks, form sections and URLs |
 | `hab_updates` | `hab_updates.h` | Firmware upload (`POST /ota`) and updates from GitHub releases. Refuses firmware from another project or for another board. Rollback if new firmware doesn't come up |
 | `hab_timekeeping` | `hab_time.h` | Time zone, NTP, and the board's real-time clock if it has one (you pass read/write functions) |
 | `hab_net_fetch` | `hab_net_fetch.h` | HTTPS GET into a buffer, in PSRAM when there is some, following redirects |
-| `hab_board` | `hab_board.h`, `hab_board_display.h` | One API for the board: what it has, backlight, buttons, real-time clock, buzzer, the setup button, and starting the screen with LVGL. The board itself is a component under `boards/` (see *Boards*) |
+| `hab_board` | `hab_board.h`, `hab_board_display.h` | One API for the board: what it has, backlight, buttons, real-time clock, buzzer, battery, the setup button, and starting the screen with LVGL. The board itself is a component under `boards/` (see *Boards*) |
 
 None of them draws anything (`hab_board` starts the screen but leaves drawing to the app). They post **events** on the default event loop, and the app shows those on a screen, an LED or in the log:
 
@@ -118,7 +118,7 @@ hab_board_watch_setup(8000, hab_wifi_setup_request, show_countdown);
 |---|---|---|
 | Elecrow CrowPanel Advance 7.0" (V1.3-V1.5): 800x480 RGB, GT911 touch | `hab_board_elecrow_crowpanel_advance_7` | Tested with `hello_panel` (V1.5): picture, touch, backlight, BOOT for setup, pushed updates |
 | Waveshare ESP32-S3-Touch-LCD-2.1: 480x480 round RGB (ST7701S), CST820 touch, PCF85063 RTC | `hab_board_waveshare_s3_lcd_2_1` | Porthole's board code, moved unchanged. Tested with `hello_panel`: picture, touch, backlight, BOOT for setup, setup QR, settings page |
-| M5Stack StickS3: 135x240 SPI ST7789, shown landscape (240x135), two buttons, M5PM1 power chip | `hab_board_m5stack_sticks3` (group code `boards/hab_board_spi`) | Tested with `hello_panel` on USB power: picture, KEY1 held for setup, setup QR, pushed updates. Not yet: battery readings, power hold, installing with the buttons |
+| M5Stack StickS3: 135x240 SPI ST7789, shown landscape (240x135), two buttons, M5PM1 power chip | `hab_board_m5stack_sticks3` (group code `boards/hab_board_spi`) | Tested with `hello_panel`: picture, KEY1 held for setup, setup QR, pushed updates; on battery, power button off and on, battery voltage and outside power. Not yet: power hold, installing with the buttons |
 | None (screenless, or the app drives the hardware) | `hab_board` with `HAB_BOARD_NONE` | Default |
 
 The M5Stack StickS3 also runs `hello_headless` with its screen off (settings in `examples/hello_headless/boards/`).

@@ -109,4 +109,5 @@ bool hab_board_button_pressed(int index) { (void)index; return false; }
 esp_err_t hab_board_rtc_read(struct tm *utc, bool *valid) { (void)utc; *valid = false; return ESP_ERR_NOT_SUPPORTED; }
 esp_err_t hab_board_rtc_write(const struct tm *utc) { (void)utc; return ESP_ERR_NOT_SUPPORTED; }
 void hab_board_buzzer(bool on) { (void)on; }
+esp_err_t hab_board_battery_read(hab_board_battery_t *out) { (void)out; return ESP_ERR_NOT_SUPPORTED; }
 #endif

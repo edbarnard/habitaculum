@@ -9,7 +9,8 @@
 //   L3B, which powers the screen's backlight, the microphone and the speaker; its GPIO3 enables
 //   the speaker amplifier. The power button belongs to the PM1 (one click on, two clicks off).
 // - Buttons: KEY1 (front, GPIO 11) and KEY2 (side, GPIO 12), low when pressed.
-// - No real-time clock (the PM1 has a timer, not a calendar).
+// - Battery voltage and the power source from the PM1. No real-time clock (the PM1 has a
+//   timer, not a calendar).
 #include "hab_board.h"
 #include "hab_board_spi.h"
 #include "sdkconfig.h"
@@ -32,12 +33,14 @@ static const char *TAG = "sticks3";
 
 // M5PM1 registers (M5Stack's M5PM1 driver)
 #define PM1_DEVICE_ID 0x00  // 2 bytes, 0x2050
+#define PM1_PWR_SRC 0x04    // flags: bit 0 USB (5VIN), bit 1 the 5V pins (5VINOUT), bit 2 battery
 #define PM1_I2C_CFG 0x09    // low nibble: idle sleep timeout, 0 = never
 #define PM1_WDT_CNT 0x0A    // 0 = watchdog off
 #define PM1_GPIO_MODE 0x10  // 1 = output
 #define PM1_GPIO_OUT 0x11
 #define PM1_GPIO_DRV 0x13   // 1 = open drain
 #define PM1_GPIO_FUNC 0x16  // 2 bits per pin (GPIO0-3), 00 = plain GPIO
+#define PM1_VBAT 0x22       // battery voltage in mV, 2 bytes, low byte first (M5PM1 manual)
 #define PM1_PIN_L3B 2       // screen backlight, microphone, speaker power
 #define PM1_PIN_AMP 3       // speaker amplifier enable
 
@@ -57,6 +60,7 @@ static const hab_board_info_t s_info = {
     .w = LCD_H,  // landscape: the panel turned 90 degrees
     .h = LCD_W,
     .inputs = HAB_IN_BUTTONS,
+    .has = HAB_HAS_BATTERY,
     .setup_button = 0,  // KEY1
 };
 
@@ -222,6 +226,36 @@ esp_err_t hab_board_rtc_write(const struct tm *utc)
 void hab_board_buzzer(bool on)
 {
     (void)on;  // a speaker through an I2S codec, not a buzzer
+}
+
+// A single LiPo cell's resting voltage against charge, roughly; under load it reads a little low.
+static uint8_t lipo_percent(uint16_t mv)
+{
+    static const uint16_t curve[][2] = {
+        {4200, 100}, {4100, 90}, {4000, 78}, {3900, 65}, {3800, 50},
+        {3700, 33},  {3600, 18}, {3500, 8},  {3400, 3},  {3300, 0},
+    };
+    if (mv >= curve[0][0]) {
+        return 100;
+    }
+    for (size_t i = 1; i < sizeof(curve) / sizeof(curve[0]); i++) {
+        if (mv >= curve[i][0]) {  // between two points: in proportion
+            return curve[i][1] + (mv - curve[i][0]) * (curve[i - 1][1] - curve[i][1]) / (curve[i - 1][0] - curve[i][0]);
+        }
+    }
+    return 0;
+}
+
+esp_err_t hab_board_battery_read(hab_board_battery_t *out)
+{
+    uint8_t v[2], src;
+    ESP_RETURN_ON_FALSE(s_pm1, ESP_ERR_INVALID_STATE, TAG, "no PM1");
+    ESP_RETURN_ON_ERROR(pm1_read(PM1_VBAT, v, 2), TAG, "battery voltage");
+    ESP_RETURN_ON_ERROR(pm1_read(PM1_PWR_SRC, &src, 1), TAG, "power source");
+    out->mv = v[0] | v[1] << 8;
+    out->percent = lipo_percent(out->mv);
+    out->external_power = (src & 0x03) != 0;  // M5PM1 manual: PWR_SRC is a bitmap of valid sources
+    return ESP_OK;
 }
 
 // --- hab_board_display.h

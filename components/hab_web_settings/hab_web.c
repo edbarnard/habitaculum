@@ -1,5 +1,6 @@
 // Habitaculum: the device's web server and settings page. See hab_web.h.
 #include "hab_web.h"
+#include "hab_board.h"
 #include "hab_settings.h"
 #include "hab_updates.h"
 #include "hab_wifi.h"
@@ -810,8 +811,8 @@ static esp_err_t status_get(httpd_req_t *req)
     // Memory in KB. "internal" is the fast on-chip RAM; when it runs low, allocations spill
     // into the much slower PSRAM.
     const uint32_t in = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT;
-    char body[400];
-    snprintf(body, sizeof(body),
+    char body[480];
+    int n = snprintf(body, sizeof(body),
              "{\"project\":\"%s\",\"version\":\"%s\",\"idf\":\"%s\",\"partition\":\"%s\",\"uptime_s\":%lld,"
              "\"setup\":%s,\"admin\":%s,\"internal_kb\":{\"free\":%u,\"min_free\":%u,\"largest\":%u},"
              "\"psram_kb\":{\"free\":%u,\"min_free\":%u}}\n",
@@ -821,6 +822,11 @@ static esp_err_t status_get(httpd_req_t *req)
              (unsigned)(heap_caps_get_largest_free_block(in) / 1024),
              (unsigned)(heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024),
              (unsigned)(heap_caps_get_minimum_free_size(MALLOC_CAP_SPIRAM) / 1024));
+    hab_board_battery_t bat;
+    if (n > 2 && n < (int)sizeof(body) - 80 && hab_board_battery_read(&bat) == ESP_OK) {
+        snprintf(body + n - 2, sizeof(body) - (n - 2), ",\"battery\":{\"mv\":%u,\"percent\":%u,\"external_power\":%s}}\n",
+                 bat.mv, bat.percent, bat.external_power ? "true" : "false");  // replaces the closing "}\n"
+    }
     httpd_resp_set_type(req, "application/json");
     return httpd_resp_sendstr(req, body);
 }
