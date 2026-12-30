@@ -1,0 +1,120 @@
+# Habitaculum
+
+ESP-IDF components for small Wi-Fi devices, the parts every gadget needs before it does anything of its own:
+
+- **Wi-Fi setup** through a setup network with a captive page and a QR code;
+- a **settings web page**;
+- **firmware updates**, pushed over Wi-Fi or pulled from GitHub releases with branch channels;
+- **internet time**.
+
+*Habitaculum* is Latin for "a little dwelling", and the root of *binnacle*: the stand that houses a ship's compass.
+
+It was extracted from [Porthole](https://github.com/edbarnard/porthole), a round desk clock, which is its first user. Status: **0.x**. The APIs may still change; each change will be noted in the release.
+
+## Components
+
+| Component | Header | What it does |
+|---|---|---|
+| `hab_settings_store` | `hab_settings.h` | Saved settings in NVS, under one namespace chosen by the app: Wi-Fi, device name, time zone, admin password (salted SHA-256), plus get/set helpers for the app's own values |
+| `hab_wifi_setup` | `hab_wifi.h` | Joins the saved network, reconnecting automatically, or opens the setup network `<Product>-Setup-XXXX` with captive DNS. Also mDNS (`<name>.local`) |
+| `hab_web_settings` | `hab_web.h` | Web server and settings page: device name, Wi-Fi, time zone, admin password, updates, Forget Wi-Fi, factory reset, `/status`, firmware upload. Apps add their own blocks, form sections and URLs |
+| `hab_updates` | `hab_updates.h` | Firmware upload (`POST /ota`) and updates from GitHub releases. Rollback if new firmware doesn't come up |
+| `hab_timekeeping` | `hab_time.h` | Time zone, NTP, and the board's real-time clock if it has one (you pass read/write functions) |
+| `hab_net_fetch` | `hab_net_fetch.h` | HTTPS GET into a buffer, in PSRAM when there is some, following redirects |
+
+None of them draws anything. They post **events** on the default event loop, and the app shows those on a screen, an LED or in the log:
+
+| Event | Data | Meaning |
+|---|---|---|
+| `HAB_WIFI_EVENT_SETUP_STARTED` | `hab_wifi_setup_info_t` | Setup is open: show the network name and QR code |
+| `HAB_WIFI_EVENT_SETUP_PHONE_JOINED` / `_LEFT` | `hab_wifi_setup_info_t` | A phone joined, or the last one left |
+| `HAB_WIFI_EVENT_GOT_IP` | `hab_wifi_conn_info_t` | On the network: show the settings address |
+| `HAB_WEB_EVENT_SETUP_SAVED` | `hab_web_setup_saved_t` | Setup joined the chosen network and saved; the device restarts soon |
+| `HAB_UPDATE_EVENT_AVAILABLE` | `bool` | An update is, or is no longer, available. For example, show a badge that calls `hab_updates_request(true)` |
+| `HAB_UPDATE_EVENT_PROGRESS` | `hab_update_progress_t` | Installing, with a percentage |
+| `HAB_UPDATE_EVENT_INSTALLED` / `_FAILED` | none / `hab_update_progress_t` | Restarting into the update, or the install failed |
+
+Handlers run in the event task. If they draw, give that task more stack: `CONFIG_ESP_SYSTEM_EVENT_TASK_STACK_SIZE=4096`.
+
+## Using it
+
+In your project's `main/idf_component.yml`, list the components you use, pinned to a release tag:
+
+```yaml
+dependencies:
+  idf: ">=5.5"
+  hab_wifi_setup:
+    git: https://github.com/edbarnard/habitaculum.git
+    path: components/hab_wifi_setup
+    version: v0.1.0
+  hab_web_settings:
+    git: https://github.com/edbarnard/habitaculum.git
+    path: components/hab_web_settings
+    version: v0.1.0
+  # ... and hab_settings_store, hab_updates, hab_timekeeping, hab_net_fetch as needed
+```
+
+The components' own dependencies (for example `espressif/mdns`) are downloaded automatically. To work on the library and an app together, add `override_path: ../../habitaculum/components/<name>` to an entry. That makes the build use your local checkout. Don't commit it.
+
+Then, in `app_main`:
+
+```c
+hab_settings_init("myapp");                        // NVS namespace
+char tz[HAB_TZ_LEN];
+hab_settings_get_tz(tz);
+hab_time_init(tz, NULL, NULL);                     // or your RTC's read/write functions
+
+// register your event handlers here (esp_event_loop_create_default() first)
+
+hab_wifi_start(&(hab_wifi_config_t){.product = "Myapp"});
+hab_time_start_sntp();
+hab_web_start(&(hab_web_config_t){.device = "lamp", .setup_hint = "hold its button for 5 seconds"});
+hab_updates_start(&(hab_updates_config_t){.firmware_file = "myapp.bin", .user_agent = "myapp-update"});
+hab_updates_confirm_when_healthy();
+```
+
+[`examples/hello_headless`](examples/hello_headless) is a complete app for a board without a screen. Holding its BOOT button for 5 seconds opens setup.
+
+### Adding to the settings page
+
+- **`hab_web_add_section()`:** fields inside the main form. You provide `render`, `validate` and `save` callbacks that read the posted form with `hab_web_form_get()`. They are saved together with the library's fields. In setup mode they are saved only after Wi-Fi has been joined.
+- **`hab_web_add_block()`:** a block with its own form, shown above the Updates section. Pair it with your own handler, registered with `hab_web_register()`. That handler can redirect to `/?saved=<word>` to show "<Word> saved.".
+- **Helpers for your handlers:** `hab_web_put/putf/put_esc`, `hab_web_read_body`, `hab_web_authorized`, `hab_web_redirect`, `hab_web_settings_page`, `hab_web_message_page`.
+
+### Settings
+
+| Kconfig | Default | |
+|---|---|---|
+| `CONFIG_HAB_DEFAULT_TIMEZONE` | `PST8PDT,M3.2.0,M11.1.0` | Until one is chosen on the settings page (POSIX TZ string) |
+| `CONFIG_HAB_SNTP_SERVER` | `pool.ntp.org` | |
+| `CONFIG_HAB_UPDATE_REPO` | empty | `owner/name` of the GitHub repository to pull updates from. Empty: updates only by upload |
+| `CONFIG_HAB_UPDATE_BRANCHES` | `main,beta` | Branches a device can follow; the first is the default |
+
+NVS keys the library uses in your namespace: `ssid`, `pass`, `name`, `tz`, `admin_salt`, `admin_hash`, `upd_branch`, `upd_auto`.
+
+### Updates from GitHub
+
+A device following branch `B` of `CONFIG_HAB_UPDATE_REPO` reads two files from the release tagged `channel-B`:
+- `manifest.json`, at least `{"version": "1.2.0-B+1a2b3c4"}`;
+- the firmware file named in `hab_updates_config_t`.
+
+It installs whenever the manifest's version differs from the one it runs:
+- **When:** between 3 and 4 am if automatic updates are on, or when asked.
+- **Local builds:** firmware without `+` in its version is never replaced automatically.
+
+Images from a different project are refused. You can list older project names in `also_accept`.
+
+There is no signature check. The download is HTTPS from a repository fixed at build time, and whoever can push to that repository could sign as well. Porthole's [workflow](https://github.com/edbarnard/porthole/blob/main/.github/workflows/firmware.yml) is an example of publishing these releases.
+
+## Chips
+
+| Chip | Status |
+|---|---|
+| ESP32-S3 (with or without PSRAM) | Runs on hardware (Porthole) |
+| ESP32-C3 | Builds only, not tested on hardware. No PSRAM, so large downloads and memory sizes will need tuning |
+
+CI builds the examples for each chip with ESP-IDF 5.5. Plans for board support, a screen kit and more chips: [docs/library-plan.md](https://github.com/edbarnard/porthole/blob/main/docs/library-plan.md) in Porthole.
+
+## License
+
+BSD 3-Clause. See [LICENSE](LICENSE).

@@ -1,0 +1,41 @@
+# Builds the examples for each supported chip on every push and pull request.
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  boundary:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Only hab_screen_kit (not yet in the library) may use LVGL; nothing may use app code.
+      - name: Check component boundaries
+        run: |
+          if grep -rnE '#include *"(lvgl|esp_lvgl_port)\.h"' components/; then
+            echo "::error::A component other than hab_screen_kit includes LVGL"
+            exit 1
+          fi
+
+  build:
+    needs: boundary
+    runs-on: ubuntu-latest
+    container: espressif/idf:v5.5.6
+    strategy:
+      fail-fast: false
+      matrix:
+        example: [hello_headless]
+        # esp32s3: the library runs on ESP32-S3 hardware (Porthole). esp32c3: no PSRAM, single core; builds only.
+        target: [esp32s3, esp32c3]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build ${{ matrix.example }} for ${{ matrix.target }}
+        shell: bash
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          . "$IDF_PATH/export.sh"
+          cd examples/${{ matrix.example }}
+          idf.py set-target ${{ matrix.target }}
+          idf.py build

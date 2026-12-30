@@ -1,0 +1,11 @@
+menu "hello_headless"
+
+    config HELLO_BUTTON_GPIO
+        int "Button to hold for setup (GPIO)"
+        default 9 if IDF_TARGET_ESP32C3 || IDF_TARGET_ESP32C6
+        default 0
+        help
+            Held for 5 seconds, it opens Wi-Fi setup. The BOOT button: GPIO 0 on ESP32 and
+            ESP32-S3 boards, GPIO 9 on ESP32-C3 and ESP32-C6 boards. -1: no button.
+
+endmenu
